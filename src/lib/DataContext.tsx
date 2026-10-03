@@ -120,6 +120,7 @@ interface DataContextType {
   impactProjects: ImpactProject[];
   donationProjects: DonationProject[];
   addProduct: (product: Omit<Product, 'id'>) => Promise<void>;
+  importProducts: (products: Omit<Product, 'id'>[]) => Promise<Product[]>;
   updateProduct: (id: string, updates: Partial<Product>) => Promise<void>;
   deleteProduct: (id: string) => Promise<void>;
   addOrder: (order: Omit<Order, 'id' | 'date' | 'status'>) => Promise<Order>;
@@ -285,6 +286,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const newProduct = await res.json();
       setProducts(prev => [normalizeProduct(newProduct), ...prev]);
     }
+  };
+
+  const importProducts = async (productsToImport: Omit<Product, 'id'>[]) => {
+    const res = await fetch('/api/products/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ products: productsToImport.map(serializeProduct) })
+    });
+    const responseBody = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(responseBody?.error || 'The products could not be imported.');
+    }
+
+    const importedProducts = Array.isArray(responseBody?.products)
+      ? responseBody.products.map(normalizeProduct)
+      : [];
+    setProducts(previous => [...importedProducts, ...previous]);
+    if (Array.isArray(responseBody?.categories)) {
+      setCategories(responseBody.categories);
+    }
+    return importedProducts;
   };
 
   const updateProduct = async (id: string, updates: Partial<Product>) => {
@@ -488,6 +510,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       marketPageConfig,
       footerPageConfig,
       addProduct, 
+      importProducts,
       updateProduct, 
       deleteProduct, 
       addOrder, 

@@ -79,7 +79,11 @@ export default function CheckoutPage() {
     setIsSubmittingOrder(true);
     setOrderError('');
 
-    const orderItems = cart.map(item => `${item.quantity}x ${item.name}`);
+    const orderItems = cart.map(item => {
+      const selectedOptions = [item.selectedVariation, item.selectedPortion].filter(Boolean).join(', ');
+      const optionLabel = selectedOptions ? ` (${selectedOptions})` : '';
+      return `${item.quantity}x ${item.name}${optionLabel} / ${item.unit}`;
+    });
 
     try {
       const createdOrder = await addGlobalOrder({

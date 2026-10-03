@@ -24,7 +24,7 @@ const app = express();
 const port = process.env.PORT || 3001;
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey =
@@ -75,6 +75,31 @@ app.post('/api/products', async (req, res) => {
   const { data, error } = await supabase.from('products').insert([normalizeProductPayload(req.body)]).select();
   if (error) return res.status(500).json({ error: error.message });
   res.status(201).json(data[0]);
+});
+
+app.post('/api/products/import', async (req, res) => {
+  const products = Array.isArray(req.body?.products) ? req.body.products : [];
+  if (products.length === 0) return res.status(400).json({ error: 'At least one product is required.' });
+  if (products.length > 500) return res.status(400).json({ error: 'A maximum of 500 products can be imported at once.' });
+
+  const productPayloads = products.map((product: Record<string, any>) => normalizeProductPayload(product));
+  const categoryNames = [...new Set(productPayloads
+    .map(product => typeof product.category === 'string' ? product.category.trim() : '')
+    .filter(Boolean))];
+
+  if (categoryNames.length > 0) {
+    const { error: categoryError } = await supabase
+      .from('categories')
+      .upsert(categoryNames.map(name => ({ name })), { onConflict: 'name', ignoreDuplicates: true });
+    if (categoryError) return res.status(500).json({ error: categoryError.message });
+  }
+
+  const { data, error } = await supabase.from('products').insert(productPayloads).select();
+  if (error) return res.status(500).json({ error: error.message });
+
+  const { data: categories, error: categoriesError } = await supabase.from('categories').select('*');
+  if (categoriesError) return res.status(500).json({ error: categoriesError.message });
+  res.status(201).json({ products: data, categories });
 });
 
 app.put('/api/products/:id', async (req, res) => {

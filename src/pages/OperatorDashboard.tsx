@@ -18,16 +18,21 @@ import {
   EyeOff,
   Copy,
   Ban,
-  Download
+  Download,
+  Upload,
+  FileSpreadsheet,
+  AlertTriangle,
+  LoaderCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useData, type ProductAvailability, type ProductOption } from '../lib/DataContext';
 import { useAuth } from '../lib/AuthContext';
 import { QrCode } from 'lucide-react';
 import { getOrderStatusClasses } from '../lib/orderStatus';
 import { buildOrdersCsv } from '../lib/orderExport';
+import { parseProductImportCsv, type ProductImportResult } from '../lib/productImport';
 
 const productAvailabilityActions: {
   value: ProductAvailability;
@@ -83,7 +88,7 @@ export default function OperatorDashboard() {
   const {
     products, orders, users, categories, impactProjects, donationProjects, paymentConfig,
     impactPageConfig, donationPageConfig, marketPageConfig, footerPageConfig,
-    addProduct, updateProduct, deleteProduct, updateOrder, addCategory, deleteCategory,
+    addProduct, importProducts, updateProduct, deleteProduct, updateOrder, addCategory, deleteCategory,
     addImpactProject, updateImpactProject, deleteImpactProject,
     addDonationProject, updateDonationProject, deleteDonationProject,
     updatePaymentConfig, updateImpactPageConfig, updateDonationPageConfig,
@@ -104,6 +109,13 @@ export default function OperatorDashboard() {
   const [selectedUserEmail, setSelectedUserEmail] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
+  const productImportInputRef = useRef<HTMLInputElement>(null);
+  const [isProductImportOpen, setIsProductImportOpen] = useState(false);
+  const [productImportResult, setProductImportResult] = useState<ProductImportResult | null>(null);
+  const [productImportFileName, setProductImportFileName] = useState('');
+  const [productImportError, setProductImportError] = useState('');
+  const [isImportingProducts, setIsImportingProducts] = useState(false);
+  const [productImportSuccess, setProductImportSuccess] = useState('');
 
   const [paymentForm, setPaymentForm] = useState({
     qr_image: '',
@@ -200,7 +212,7 @@ export default function OperatorDashboard() {
   }, [footerPageConfig]);
 
   useEffect(() => {
-    const isAnyModalOpen = isAddModalOpen || isInventoryModalOpen || isCategoriesModalOpen || isImpactModalOpen || isPaymentModalOpen || isViewAllOrdersOpen || isPageConfigModalOpen || !!selectedOrderId || !!selectedUserEmail;
+    const isAnyModalOpen = isAddModalOpen || isProductImportOpen || isInventoryModalOpen || isCategoriesModalOpen || isImpactModalOpen || isPaymentModalOpen || isViewAllOrdersOpen || isPageConfigModalOpen || !!selectedOrderId || !!selectedUserEmail;
     if (isAnyModalOpen) {
       document.body.style.overflow = 'hidden';
     } else {
@@ -209,7 +221,7 @@ export default function OperatorDashboard() {
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isAddModalOpen, isInventoryModalOpen, isCategoriesModalOpen, isImpactModalOpen, isPaymentModalOpen, isViewAllOrdersOpen, isPageConfigModalOpen, selectedOrderId, selectedUserEmail]);
+  }, [isAddModalOpen, isProductImportOpen, isInventoryModalOpen, isCategoriesModalOpen, isImpactModalOpen, isPaymentModalOpen, isViewAllOrdersOpen, isPageConfigModalOpen, selectedOrderId, selectedUserEmail]);
 
   const [newProduct, setNewProduct] = useState({
     name: '',
@@ -342,6 +354,51 @@ export default function OperatorDashboard() {
       availability: 'visible'
     });
     setNewOptionDrafts(createEmptyOptionDrafts());
+  };
+
+  const handleProductImportFile = async (file: File | undefined) => {
+    if (!file) return;
+    setProductImportError('');
+    setProductImportSuccess('');
+
+    try {
+      if (!file.name.toLowerCase().endsWith('.csv')) {
+        throw new Error('Please choose a CSV file.');
+      }
+      if (file.size > 2 * 1024 * 1024) {
+        throw new Error('The CSV is larger than 2 MB. Split it into smaller files and try again.');
+      }
+      const result = parseProductImportCsv(await file.text());
+      setProductImportFileName(file.name);
+      setProductImportResult(result);
+      setIsProductImportOpen(true);
+    } catch (error) {
+      setProductImportFileName(file.name);
+      setProductImportResult(null);
+      setProductImportError(error instanceof Error ? error.message : 'The CSV could not be read.');
+      setIsProductImportOpen(true);
+    } finally {
+      if (productImportInputRef.current) productImportInputRef.current.value = '';
+    }
+  };
+
+  const handleImportProducts = async () => {
+    const productsToImport = productImportResult?.rows.flatMap(row => row.product ? [row.product] : []) || [];
+    if (productsToImport.length === 0) return;
+
+    setIsImportingProducts(true);
+    setProductImportError('');
+    try {
+      const imported = await importProducts(productsToImport);
+      setIsProductImportOpen(false);
+      setProductImportResult(null);
+      setProductImportSuccess(`${imported.length} product${imported.length === 1 ? '' : 's'} imported successfully.`);
+      setTimeout(() => setProductImportSuccess(''), 4000);
+    } catch (error) {
+      setProductImportError(error instanceof Error ? error.message : 'The products could not be imported.');
+    } finally {
+      setIsImportingProducts(false);
+    }
   };
 
   const handleUpdateSubmit = (e: React.FormEvent) => {
@@ -537,12 +594,34 @@ export default function OperatorDashboard() {
 
   const selectedOrder = orders.find(o => o.id === selectedOrderId);
   const selectedUser = users.find(u => u.email === selectedUserEmail);
+  const importReadyRows = productImportResult?.rows.filter(row => row.product) || [];
+  const importSkippedRows = productImportResult?.rows.filter(row => !row.product) || [];
+  const existingProductNames = new Set(products.map(product => product.name.trim().toLowerCase()));
   const quickActionButtonClasses = 'min-h-[128px] md:min-h-[150px] p-4 md:p-5 flex flex-col items-start justify-between rounded-2xl md:rounded-3xl shadow-sm hover:scale-[0.98] transition-all';
   const quickActionLabelClasses = 'font-bold text-left text-sm md:text-base leading-snug font-serif uppercase';
   const quickActionIconClasses = 'w-7 h-7 md:w-9 md:h-9';
 
   return (
     <div className="min-h-screen bg-surface">
+      <input
+        ref={productImportInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        className="sr-only"
+        onChange={event => handleProductImportFile(event.target.files?.[0])}
+      />
+      <AnimatePresence>
+        {productImportSuccess && (
+          <motion.div
+            initial={{ opacity: 0, y: -16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -16 }}
+            className="fixed left-1/2 top-5 z-[150] -translate-x-1/2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-bold text-white shadow-xl"
+          >
+            {productImportSuccess}
+          </motion.div>
+        )}
+      </AnimatePresence>
       <main className="max-w-7xl mx-auto px-4 md:px-8 pt-8 md:pt-12 pb-24">
         {/* Welcome Section */}
         <section className="mb-8 md:mb-10 flex justify-between items-center gap-4">
@@ -559,13 +638,20 @@ export default function OperatorDashboard() {
         </section>
 
         {/* Quick Actions Grid */}
-        <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 md:gap-4 mb-12 md:mb-16">
+        <section className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3 md:gap-4 mb-12 md:mb-16">
           <button 
             onClick={() => setIsAddModalOpen(true)}
             className={`${quickActionButtonClasses} bg-primary-container text-on-primary-container group`}
           >
             <PlusCircle className={`${quickActionIconClasses} group-hover:rotate-90 transition-transform`} />
             <span className={quickActionLabelClasses}>Add Product</span>
+          </button>
+          <button
+            onClick={() => productImportInputRef.current?.click()}
+            className={`${quickActionButtonClasses} bg-emerald-700 text-white group`}
+          >
+            <Upload className={`${quickActionIconClasses} group-hover:-translate-y-1 transition-transform`} />
+            <span className={quickActionLabelClasses}>Import CSV</span>
           </button>
           <button 
             onClick={() => setIsInventoryModalOpen(true)}
@@ -961,6 +1047,171 @@ export default function OperatorDashboard() {
                   Confirm & List Product
                 </button>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Product CSV Review Modal */}
+      <AnimatePresence>
+        {isProductImportOpen && (
+          <div className="fixed inset-0 z-[110] flex items-center justify-center p-3 md:p-6">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !isImportingProducts && setIsProductImportOpen(false)}
+              className="absolute inset-0 bg-on-surface/50 backdrop-blur-sm"
+            />
+            <motion.div
+              initial={{ scale: 0.96, opacity: 0, y: 16 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.96, opacity: 0, y: 16 }}
+              className="relative flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-outline-variant/20 bg-surface shadow-2xl"
+            >
+              <div className="flex items-start justify-between gap-4 border-b border-outline-variant/15 px-5 py-5 md:px-8">
+                <div className="min-w-0">
+                  <div className="mb-2 flex items-center gap-2 text-primary">
+                    <FileSpreadsheet size={22} />
+                    <span className="text-[10px] font-black uppercase tracking-widest">Step 2 of 3: Review</span>
+                  </div>
+                  <h2 className="text-2xl font-black text-on-surface md:text-3xl">Review CSV Products</h2>
+                  <p className="mt-1 truncate text-sm text-on-surface-variant">{productImportFileName}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isImportingProducts}
+                  onClick={() => setIsProductImportOpen(false)}
+                  aria-label="Close product import review"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-surface-container-high text-on-surface hover:bg-surface-container-highest disabled:opacity-40"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5 md:px-8">
+                {productImportResult && (
+                  <>
+                    <div className="grid grid-cols-3 gap-2 md:gap-4">
+                      <div className="rounded-xl bg-emerald-50 p-3 text-emerald-900 md:p-4">
+                        <p className="text-[10px] font-black uppercase tracking-wider">Ready</p>
+                        <p className="mt-1 text-2xl font-black">{importReadyRows.length}</p>
+                      </div>
+                      <div className="rounded-xl bg-amber-50 p-3 text-amber-900 md:p-4">
+                        <p className="text-[10px] font-black uppercase tracking-wider">Skipped</p>
+                        <p className="mt-1 text-2xl font-black">{importSkippedRows.length}</p>
+                      </div>
+                      <div className="rounded-xl bg-surface-container-high p-3 text-on-surface md:p-4">
+                        <p className="text-[10px] font-black uppercase tracking-wider">Total Rows</p>
+                        <p className="mt-1 text-2xl font-black">{productImportResult.rows.length}</p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm leading-relaxed text-on-surface-variant">
+                      The lowest variation and portion combination becomes the base price. Other prices are stored as additions to that base. Variation is shown before portion, and both selected names are saved with the order.
+                    </div>
+
+                    {productImportResult.parserWarnings.length > 0 && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900">
+                        <div className="mb-2 flex items-center gap-2 font-bold"><AlertTriangle size={18} /> CSV reader notes</div>
+                        {productImportResult.parserWarnings.slice(0, 5).map((warning, index) => (
+                          <p key={`${warning}-${index}`} className="text-xs leading-relaxed">{warning}</p>
+                        ))}
+                      </div>
+                    )}
+
+                    {importReadyRows.length > 0 && (
+                      <section>
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <h3 className="text-lg font-black text-on-surface">Products ready to import</h3>
+                          <span className="text-xs font-bold text-on-surface-variant">Nothing is saved yet</span>
+                        </div>
+                        <div className="divide-y divide-outline-variant/15 overflow-hidden rounded-xl border border-outline-variant/20 bg-surface-container-lowest">
+                          {importReadyRows.map(row => {
+                            const product = row.product;
+                            if (!product) return null;
+                            const alreadyExists = existingProductNames.has(product.name.trim().toLowerCase());
+                            return (
+                              <div key={row.sourceRow} className="grid gap-3 p-4 md:grid-cols-[58px_minmax(180px,1fr)_minmax(200px,1.4fr)_130px] md:items-start">
+                                <div className="flex h-8 w-12 items-center justify-center rounded-lg bg-surface-container-high text-xs font-black text-on-surface-variant">
+                                  Row {row.sourceRow}
+                                </div>
+                                <div className="min-w-0">
+                                  <p className="font-black text-on-surface">{product.name}</p>
+                                  <p className="text-xs text-on-surface-variant">{product.category} · per {product.unit}</p>
+                                  {alreadyExists && <p className="mt-1 text-xs font-bold text-amber-700">A product with this name already exists.</p>}
+                                </div>
+                                <div className="space-y-2">
+                                  {product.variations.length > 0 && (
+                                    <div>
+                                      <p className="text-[9px] font-black uppercase tracking-wider text-outline">Variations</p>
+                                      <p className="text-xs text-on-surface-variant">{product.variations.map(option => `${option.name} +฿${option.price.toLocaleString()}`).join(' · ')}</p>
+                                    </div>
+                                  )}
+                                  {product.portions.length > 0 && (
+                                    <div>
+                                      <p className="text-[9px] font-black uppercase tracking-wider text-outline">Portions</p>
+                                      <p className="text-xs text-on-surface-variant">{product.portions.map(option => `${option.name} +฿${option.price.toLocaleString()}`).join(' · ')}</p>
+                                    </div>
+                                  )}
+                                  {row.warnings.map((warning, index) => (
+                                    <p key={`${warning}-${index}`} className="text-[11px] font-semibold text-amber-700">{warning}</p>
+                                  ))}
+                                </div>
+                                <div className="md:text-right">
+                                  <p className="text-[9px] font-black uppercase tracking-wider text-outline">Base price</p>
+                                  <p className="text-xl font-black text-primary">฿{product.price.toLocaleString()}</p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    )}
+
+                    {importSkippedRows.length > 0 && (
+                      <section>
+                        <h3 className="mb-3 text-lg font-black text-on-surface">Rows that will be skipped</h3>
+                        <div className="space-y-2">
+                          {importSkippedRows.map(row => (
+                            <div key={row.sourceRow} className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">
+                              <p className="font-bold">Row {row.sourceRow}: {row.name}</p>
+                              <p className="mt-1 text-xs leading-relaxed">{row.errors.join(' ')}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    )}
+                  </>
+                )}
+
+                {productImportError && (
+                  <div className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-900">
+                    <AlertTriangle className="mt-0.5 shrink-0" size={20} />
+                    <p className="text-sm font-semibold leading-relaxed">{productImportError}</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-col-reverse gap-3 border-t border-outline-variant/15 bg-surface px-5 py-4 sm:flex-row sm:justify-end md:px-8">
+                <button
+                  type="button"
+                  disabled={isImportingProducts}
+                  onClick={() => setIsProductImportOpen(false)}
+                  className="rounded-xl bg-surface-container-high px-6 py-3.5 font-bold text-on-surface hover:bg-surface-container-highest disabled:opacity-40"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isImportingProducts || importReadyRows.length === 0}
+                  onClick={handleImportProducts}
+                  className="flex min-w-[220px] items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 font-black text-on-primary hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isImportingProducts ? <LoaderCircle className="animate-spin" size={19} /> : <ArrowRight size={19} />}
+                  {isImportingProducts ? 'Importing...' : `Next: Import ${importReadyRows.length} Product${importReadyRows.length === 1 ? '' : 's'}`}
+                </button>
+              </div>
             </motion.div>
           </div>
         )}
