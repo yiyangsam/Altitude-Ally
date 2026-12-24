@@ -1,3 +1,4 @@
+import { useMatch } from 'react-router-dom';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 export type ProductAvailability = 'visible' | 'out_of_stock' | 'hidden';
@@ -196,6 +197,41 @@ function serializeProduct<T extends Partial<Product>>(product: T) {
   return product;
 }
 
+function normalizeImpactProjects(projects: ImpactProject[]) {
+  return projects.map(project => ({
+    ...project,
+    details: project.details || '',
+    status_enabled: Boolean(project.status_enabled)
+  }));
+}
+
+function normalizeDonationProjects(projects: DonationProject[]) {
+  return projects.map(project => ({
+    ...project,
+    description: project.description || '',
+    amount: project.amount || '',
+    amount_enabled: Boolean(project.amount_enabled)
+  }));
+}
+
+// Loading on demand is a performance optimization. The API must enforce permissions.
+function usePageData<T>(enabled: boolean, url: string, setData: (value: T) => void, normalize?: (value: T) => T) {
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    async function load() {
+      const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+      if (!response.ok) throw new Error(`Failed to load ${url} (${response.status})`);
+      const data = await response.json();
+      if (!controller.signal.aborted) setData(normalize ? normalize(data) : data);
+    }
+    load().catch(error => {
+      if (!controller.signal.aborted) console.error(error);
+    });
+    return () => controller.abort();
+  }, [enabled, url, setData, normalize]);
+}
+
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -210,19 +246,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [footerPageConfig, setFooterPageConfig] = useState<FooterPageConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  const dashboard = Boolean(useMatch('/operator/dashboard'));
+  const impact = Boolean(useMatch('/impact'));
+  const donation = Boolean(useMatch('/donation'));
+  const checkout = Boolean(useMatch('/checkout'));
+
+  usePageData(dashboard, '/api/orders', setOrders);
+  usePageData(dashboard, '/api/users', setUsers);
+  usePageData(dashboard || checkout, '/api/payment/config', setPaymentConfig);
+  usePageData(dashboard || impact, '/api/impact/page_config', setImpactPageConfig);
+  usePageData(dashboard || impact, '/api/impact/projects', setImpactProjects, normalizeImpactProjects);
+  usePageData(dashboard || donation, '/api/donation/page_config', setDonationPageConfig);
+  usePageData(dashboard || donation, '/api/donation/projects', setDonationProjects, normalizeDonationProjects);
+
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [prodRes, catRes, ordRes, usrRes, impactRes, donationProjectsRes, paymentRes, pageConfigRes, donationConfigRes, marketConfigRes, footerConfigRes] = await Promise.all([
+        const [prodRes, catRes, marketConfigRes, footerConfigRes] = await Promise.all([
           fetch('/api/products'),
           fetch('/api/categories'),
-          fetch('/api/orders'),
-          fetch('/api/users'),
-          fetch('/api/impact/projects'),
-          fetch('/api/donation/projects'),
-          fetch('/api/payment/config'),
-          fetch('/api/impact/page_config'),
-          fetch('/api/donation/page_config'),
           fetch('/api/market/page_config'),
           fetch('/api/footer/page_config')
         ]);
@@ -231,28 +273,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           setProducts(productData.map((product: Product) => normalizeProduct(product)));
         }
         if (catRes.ok) setCategories(await catRes.json());
-        if (ordRes.ok) setOrders(await ordRes.json());
-        if (usrRes.ok) setUsers(await usrRes.json());
-        if (impactRes.ok) {
-          const projectData = await impactRes.json();
-          setImpactProjects(projectData.map((project: ImpactProject) => ({
-            ...project,
-            details: project.details || '',
-            status_enabled: project.status_enabled !== false
-          })));
-        }
-        if (donationProjectsRes.ok) {
-          const projectData = await donationProjectsRes.json();
-          setDonationProjects(projectData.map((project: DonationProject) => ({
-            ...project,
-            description: project.description || '',
-            amount: project.amount || '',
-            amount_enabled: Boolean(project.amount_enabled)
-          })));
-        }
-        if (paymentRes.ok) setPaymentConfig(await paymentRes.json());
-        if (pageConfigRes.ok) setImpactPageConfig(await pageConfigRes.json());
-        if (donationConfigRes.ok) setDonationPageConfig(await donationConfigRes.json());
         if (marketConfigRes.ok) {
           const marketConfig = await marketConfigRes.json();
           const heroImages = Array.isArray(marketConfig.hero_images)

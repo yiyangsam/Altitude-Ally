@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { useMatch } from 'react-router-dom';
 import { supabase } from './supabase';
 
 export interface Order {
@@ -45,7 +46,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [adminUser, setAdminUser] = useState('altitude_admin');
   const [adminPass, setAdminPass] = useState('altitude_admin_password');
 
+  const operatorPage = Boolean(useMatch('/operator/*'));
   useEffect(() => {
+    if (!operatorPage) return;
     const fetchAdminConfig = async () => {
       try {
         const res = await fetch('/api/admin/config');
@@ -61,7 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
     fetchAdminConfig();
-  }, []);
+  }, [operatorPage]);
 
   const fetchUserOrders = async (id: string): Promise<Order[]> => {
     try {
