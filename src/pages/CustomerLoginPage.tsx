@@ -206,10 +206,11 @@ export default function CustomerLoginPage() {
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  <label className="text-[10px] md:text-sm font-bold text-secondary uppercase tracking-widest ml-1">Full Name</label>
+                  <label htmlFor="customer-name" className="text-[10px] md:text-sm font-bold text-secondary uppercase tracking-widest ml-1">Full Name</label>
                   <div className="relative group">
                     <UserPlus className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors w-4 h-4 md:w-5 md:h-5" />
                     <input
+                      id="customer-name" name="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       className="w-full pl-11 pr-4 py-3 md:py-4 rounded-xl md:rounded-2xl bg-surface-container-low border-2 border-transparent focus:border-primary focus:bg-white transition-all outline-none text-sm md:text-base"
@@ -224,10 +225,11 @@ export default function CustomerLoginPage() {
             </AnimatePresence>
 
             <div className="space-y-1 md:space-y-2">
-              <label className="text-[10px] md:text-sm font-bold text-secondary uppercase tracking-widest ml-1">Email Address</label>
+              <label htmlFor="customer-email" className="text-[10px] md:text-sm font-bold text-secondary uppercase tracking-widest ml-1">Email Address</label>
               <div className="relative group">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors w-4 h-4 md:w-5 md:h-5" />
                 <input
+                  id="customer-email" name="email" autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-11 pr-4 py-3 md:py-4 rounded-xl md:rounded-2xl bg-surface-container-low border-2 border-transparent focus:border-primary focus:bg-white transition-all outline-none text-sm md:text-base"
@@ -240,7 +242,7 @@ export default function CustomerLoginPage() {
 
             <div className="space-y-1 md:space-y-2">
               <div className="flex justify-between items-center ml-1">
-                <label className="text-[10px] md:text-sm font-bold text-secondary uppercase tracking-widest">Password</label>
+                <label htmlFor="customer-password" className="text-[10px] md:text-sm font-bold text-secondary uppercase tracking-widest">Password</label>
                 {!isSignUp && (
                   <button
                     type="button"
@@ -254,6 +256,7 @@ export default function CustomerLoginPage() {
               <div className="relative group">
                 <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors w-4 h-4 md:w-5 md:h-5" />
                 <input
+                  id="customer-password" name="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-11 pr-11 py-3 md:py-4 rounded-xl md:rounded-2xl bg-surface-container-low border-2 border-transparent focus:border-primary focus:bg-white transition-all outline-none text-sm md:text-base"
@@ -282,10 +285,11 @@ export default function CustomerLoginPage() {
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  <label className="text-[10px] md:text-sm font-bold text-secondary uppercase tracking-widest ml-1">Confirm Password</label>
+                  <label htmlFor="customer-confirm" className="text-[10px] md:text-sm font-bold text-secondary uppercase tracking-widest ml-1">Confirm Password</label>
                   <div className="relative group">
                     <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors w-4 h-4 md:w-5 md:h-5" />
                     <input
+                      id="customer-confirm" name="confirmPassword"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       className="w-full pl-11 pr-11 py-3 md:py-4 rounded-xl md:rounded-2xl bg-surface-container-low border-2 border-transparent focus:border-primary focus:bg-white transition-all outline-none text-sm md:text-base"

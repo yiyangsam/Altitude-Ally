@@ -306,8 +306,9 @@ export default function CheckoutPage() {
                       {isEditingDetails ? (
                         <div className="space-y-6">
                           <div className="space-y-2">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant px-1 font-sans">Full Name</label>
-                            <input 
+                            <label htmlFor="checkout-name" className="text-xs font-bold uppercase tracking-widest text-on-surface-variant px-1 font-sans">Full Name</label>
+                            <input
+                              id="checkout-name" name="name"
                               type="text" 
                               className="w-full bg-surface-container-low px-6 py-4 rounded-2xl border-none focus:ring-2 focus:ring-primary font-serif"
                               value={user?.name || ''}
@@ -316,10 +317,11 @@ export default function CheckoutPage() {
                             <p className="text-[10px] text-on-surface-variant italic px-1 italic">Contact admin to change full name</p>
                           </div>
                           <div className="space-y-2">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant px-1 font-sans">Telephone Number</label>
+                            <label htmlFor="checkout-phone" className="text-xs font-bold uppercase tracking-widest text-on-surface-variant px-1 font-sans">Telephone Number</label>
                             <div className="relative">
                               <Phone className="absolute left-6 top-1/2 -translate-y-1/2 text-on-surface-variant" size={20} />
-                              <input 
+                              <input
+                                id="checkout-phone" name="phone" autoComplete="tel"
                                 type="tel" 
                                 className="w-full bg-surface-container-low pl-14 pr-6 py-4 rounded-2xl border-none focus:ring-2 focus:ring-primary font-serif"
                                 value={tempDetails.phone}
@@ -329,10 +331,11 @@ export default function CheckoutPage() {
                             </div>
                           </div>
                           <div className="space-y-2">
-                            <label className="text-xs font-bold uppercase tracking-widest text-on-surface-variant px-1 font-sans">Delivery Address</label>
+                            <label htmlFor="checkout-address" className="text-xs font-bold uppercase tracking-widest text-on-surface-variant px-1 font-sans">Delivery Address</label>
                             <div className="relative">
                               <MapPin className="absolute left-6 top-5 text-on-surface-variant" size={20} />
-                              <textarea 
+                              <textarea
+                                id="checkout-address" name="address"
                                 className="w-full bg-surface-container-low pl-14 pr-6 py-4 rounded-2xl border-none focus:ring-2 focus:ring-primary font-serif min-h-[120px]"
                                 value={tempDetails.address}
                                 onChange={(e) => setTempDetails({ ...tempDetails, address: e.target.value })}
@@ -392,7 +395,8 @@ export default function CheckoutPage() {
                     {checkoutStep === 'details' && !isEditingDetails && (
                       <label className="flex items-center gap-3 bg-surface-container-lowest p-4 rounded-2xl border border-outline-variant/10 cursor-pointer hover:bg-surface-container-low transition-colors group shadow-sm">
                         <div className="relative">
-                          <input 
+                          <input
+                            name="confirmDetails"
                             type="checkbox" 
                             className="peer sr-only" 
                             checked={isConfirmed}

@@ -32,6 +32,7 @@ import { useAuth } from '../lib/AuthContext';
 import { QrCode } from 'lucide-react';
 import { getOrderStatusClasses } from '../lib/orderStatus';
 import { buildOrdersCsv } from '../lib/orderExport';
+import { matchesProductTitle } from '../lib/productSearch';
 import { parseProductImportCsv, type ProductImportResult } from '../lib/productImport';
 
 const productAvailabilityActions: {
@@ -97,6 +98,9 @@ export default function OperatorDashboard() {
   const { adminUser, adminPass, updateAdminCredentials } = useAuth();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isInventoryModalOpen, setIsInventoryModalOpen] = useState(false);
+  const [inventoryQuery, setInventoryQuery] = useState('');
+  const [inventoryCategory, setInventoryCategory] = useState('');
+  const [inventoryStatus, setInventoryStatus] = useState('');
   const [isCategoriesModalOpen, setIsCategoriesModalOpen] = useState(false);
   const [isImpactModalOpen, setIsImpactModalOpen] = useState(false);
   const [activeManagementTab, setActiveManagementTab] = useState<'impact' | 'donation'>('impact');
@@ -594,6 +598,16 @@ export default function OperatorDashboard() {
 
   const selectedOrder = orders.find(o => o.id === selectedOrderId);
   const selectedUser = users.find(u => u.email === selectedUserEmail);
+  const filteredInventory = isInventoryModalOpen ? products.filter(product =>
+    matchesProductTitle(product.name, inventoryQuery)
+    && (!inventoryCategory || inventoryCategory === product.category)
+    && (!inventoryStatus || inventoryStatus === product.availability)
+  ) : [];
+  const clearInventoryFilters = () => {
+    setInventoryQuery('');
+    setInventoryCategory('');
+    setInventoryStatus('');
+  };
   const importReadyRows = productImportResult?.rows.filter(row => row.product) || [];
   const importSkippedRows = productImportResult?.rows.filter(row => !row.product) || [];
   const existingProductNames = new Set(products.map(product => product.name.trim().toLowerCase()));
@@ -604,6 +618,7 @@ export default function OperatorDashboard() {
   return (
     <div className="min-h-screen bg-surface">
       <input
+        name="productImport"
         ref={productImportInputRef}
         type="file"
         accept=".csv,text/csv"
@@ -748,7 +763,8 @@ export default function OperatorDashboard() {
           </div>
           <div className="relative mb-6 group">
             <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-on-surface-variant group-focus-within:text-primary transition-colors" size={24} />
-            <input 
+            <input
+              name="memberSearch" aria-label="Search members"
               className="w-full pl-16 pr-6 py-5 bg-surface-container rounded-3xl border-none text-lg placeholder:text-on-surface-variant/40 focus:ring-4 focus:ring-primary/10 transition-all shadow-sm" 
               placeholder="Search members..." 
               type="text"
@@ -815,7 +831,8 @@ export default function OperatorDashboard() {
               <div className="space-y-6">
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Username</label>
-                  <input 
+                  <input
+                    name="adminForm.username"
                     className="w-full px-5 py-4 bg-surface-container-lowest border-none rounded-2xl text-base font-serif" 
                     value={adminForm.username}
                     onChange={e => setAdminForm({...adminForm, username: e.target.value})}
@@ -824,7 +841,8 @@ export default function OperatorDashboard() {
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Security Key</label>
                   <div className="relative">
-                    <input 
+                    <input
+                      name="adminForm.password"
                       type={showPassword ? "text" : "password"}
                       className="w-full px-5 py-4 bg-surface-container-lowest border-none rounded-2xl text-base font-serif pr-14" 
                       value={adminForm.password}
@@ -840,7 +858,8 @@ export default function OperatorDashboard() {
                 </div>
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Confirm Security Key</label>
-                  <input 
+                  <input
+                    name="adminForm.confirmPassword"
                     type={showPassword ? "text" : "password"}
                     className="w-full px-5 py-4 bg-surface-container-lowest border-none rounded-2xl text-base font-serif" 
                     value={adminForm.confirmPassword}
@@ -912,7 +931,8 @@ export default function OperatorDashboard() {
                     <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Product Name</label>
                     <div className="relative">
                       <Tag className="absolute left-6 top-1/2 -translate-y-1/2 text-outline/40" size={20} />
-                      <input 
+                      <input
+                        name="newProduct.name"
                         required
                         className="block w-full pl-14 pr-6 py-4 bg-surface-container-low border-none rounded-2xl text-lg font-serif" 
                         placeholder="e.g. Organic Basil"
@@ -925,7 +945,8 @@ export default function OperatorDashboard() {
                     <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Default Price (฿)</label>
                     <div className="relative">
                       <span className="absolute left-6 top-1/2 -translate-y-1/2 text-outline/40 font-bold text-lg select-none">฿</span>
-                      <input 
+                      <input
+                        name="newProduct.price"
                         required
                         type="number"
                         step="1"
@@ -942,6 +963,7 @@ export default function OperatorDashboard() {
                   <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Sale Unit</label>
                     <input
+                      name="newProduct.unit"
                       required
                       className="block w-full px-6 py-4 bg-surface-container-low border-none rounded-2xl text-lg font-serif appearance-none"
                       placeholder="e.g. kg, box, tray"
@@ -951,7 +973,8 @@ export default function OperatorDashboard() {
                   </div>
                   <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Category</label>
-                    <select 
+                    <select
+                      name="newProduct.category"
                       className="block w-full px-6 py-4 bg-surface-container-low border-none rounded-2xl text-lg font-serif appearance-none"
                       value={newProduct.category}
                       onChange={e => setNewProduct({...newProduct, category: e.target.value})}
@@ -965,7 +988,8 @@ export default function OperatorDashboard() {
 
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Short Description</label>
-                  <textarea 
+                  <textarea
+                    name="newProduct.description"
                     required
                     className="block w-full px-6 py-4 bg-surface-container-low border-none rounded-2xl text-lg font-serif min-h-[100px]" 
                     placeholder="Describe the harvest..."
@@ -976,7 +1000,8 @@ export default function OperatorDashboard() {
 
                 <div className="space-y-2">
                   <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Long Description</label>
-                  <textarea 
+                  <textarea
+                    name="newProduct.details"
                     className="block w-full px-6 py-4 bg-surface-container-low border-none rounded-2xl text-lg font-serif min-h-[120px]" 
                     placeholder="This text opens when the customer presses Details..."
                     value={newProduct.details}
@@ -995,11 +1020,11 @@ export default function OperatorDashboard() {
                         <div className="grid grid-cols-[minmax(0,1fr)_100px_44px] gap-2 items-end">
                           <div className="space-y-1">
                             <span className="ml-1 text-[9px] font-bold text-on-surface-variant">Name</span>
-                            <input className="w-full px-3 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={draft.name} onChange={e => setNewOptionDrafts(current => ({ ...current, [group]: { ...draft, name: e.target.value } }))} placeholder={group === 'variations' ? 'e.g. Red' : 'e.g. 500g'} />
+                            <input name={`new-${group}-draft-name`} className="w-full px-3 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={draft.name} onChange={e => setNewOptionDrafts(current => ({ ...current, [group]: { ...draft, name: e.target.value } }))} placeholder={group === 'variations' ? 'e.g. Red' : 'e.g. 500g'} />
                           </div>
                           <div className="space-y-1">
                             <span className="ml-1 text-[9px] font-bold text-on-surface-variant">Extra price</span>
-                            <input type="number" min="0" step="1" className="w-full px-3 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={draft.price} onChange={e => setNewOptionDrafts(current => ({ ...current, [group]: { ...draft, price: e.target.value } }))} placeholder="0" />
+                            <input name={`new-${group}-draft-price`} type="number" min="0" step="1" className="w-full px-3 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={draft.price} onChange={e => setNewOptionDrafts(current => ({ ...current, [group]: { ...draft, price: e.target.value } }))} placeholder="0" />
                           </div>
                           <button type="button" onClick={() => addNewProductOption(group)} disabled={!draft.name.trim() || draft.price === ''} aria-label={`Add ${singular}`} title={`Add ${singular}`} className="flex h-11 items-center justify-center rounded-xl bg-primary text-on-primary disabled:opacity-40 hover:bg-primary/90">
                             <PlusCircle size={20} />
@@ -1030,7 +1055,8 @@ export default function OperatorDashboard() {
                   <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Image URL</label>
                   <div className="relative">
                     <ImageIcon className="absolute left-6 top-1/2 -translate-y-1/2 text-outline/40" size={20} />
-                    <input 
+                    <input
+                      name="newProduct.image"
                       required
                       className="block w-full pl-14 pr-6 py-4 bg-surface-container-low border-none rounded-2xl text-lg font-serif" 
                       placeholder="https://..."
@@ -1223,34 +1249,72 @@ export default function OperatorDashboard() {
           <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setIsInventoryModalOpen(false)} className="absolute inset-0 bg-on-surface/40 backdrop-blur-sm" />
             <motion.div initial={{ scale: 0.9, opacity: 0, y: 20 }} animate={{ scale: 1, opacity: 1, y: 0 }} exit={{ scale: 0.9, opacity: 0, y: 20 }} className="relative w-full max-w-4xl bg-surface rounded-[3rem] shadow-2xl overflow-hidden border border-outline-variant/20">
-              <div className="p-8 border-b border-outline-variant/10 flex justify-between items-center text-primary">
+              <div className="px-6 py-4 md:px-8 md:py-6 border-b border-outline-variant/10 flex justify-between items-center text-primary">
                 <h2 className="text-2xl font-serif font-black italic">Update Inventory</h2>
-                <button onClick={() => setIsInventoryModalOpen(false)} className="p-2 hover:bg-surface-container-high rounded-full transition-colors"><X /></button>
+                <button aria-label="Close inventory" onClick={() => setIsInventoryModalOpen(false)} className="p-2 hover:bg-surface-container-high rounded-full transition-colors"><X /></button>
               </div>
-              <div className="p-4 md:p-8 max-h-[70vh] overflow-y-auto no-scrollbar space-y-6">
-                {products.map(p => (
+              <div className="px-4 pb-6 md:px-8 max-h-[min(75dvh,calc(100dvh-8rem))] overflow-y-auto space-y-5">
+                <div className="pt-4 text-sm">
+                  <div className="grid grid-cols-2 gap-2 md:grid-cols-[2fr_1fr_1fr]">
+                    <div className="relative col-span-2 md:col-span-1">
+                      <Search aria-hidden="true" size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-primary" />
+                      <input type="search" name="inventorySearch" aria-label="Search inventory by title"
+                        placeholder="Search products by title" value={inventoryQuery}
+                        onChange={event => setInventoryQuery(event.target.value)}
+                        className="w-full h-11 pl-10 pr-3 rounded-xl bg-surface-container-lowest border border-outline-variant/40 focus:ring-2 focus:ring-primary" />
+                    </div>
+                    <select name="inventoryCategory" aria-label="Filter by category" value={inventoryCategory}
+                      onChange={event => setInventoryCategory(event.target.value)}
+                      className="min-w-0 h-11 px-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40">
+                      <option value="">All categories</option>
+                      {Array.from(new Set(products.map(product => product.category).filter(Boolean))).sort().map(category => (
+                        <option key={category} value={category}>{category}</option>
+                      ))}
+                    </select>
+                    <select name="inventoryStatus" aria-label="Filter by availability" value={inventoryStatus}
+                      onChange={event => setInventoryStatus(event.target.value)}
+                      className="min-w-0 h-11 px-2 rounded-xl bg-surface-container-lowest border border-outline-variant/40">
+                      <option value="">All statuses</option>
+                      <option value="visible">Shown</option>
+                      <option value="out_of_stock">Out of stock</option>
+                      <option value="hidden">Hidden</option>
+                    </select>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between text-xs">
+                    <span role="status">{filteredInventory.length} of {products.length} products</span>
+                    <button type="button" onClick={clearInventoryFilters}
+                      disabled={!inventoryQuery && !inventoryCategory && !inventoryStatus}
+                      className="py-2 font-bold text-primary enabled:hover:underline disabled:opacity-50">Clear filters</button>
+                  </div>
+                </div>
+                {filteredInventory.length === 0 && (
+                  <p className="pb-6 text-center text-sm text-on-surface-variant">
+                    {products.length ? 'No products match these filters.' : 'No products in inventory yet.'}
+                  </p>
+                )}
+                {filteredInventory.map(p => (
                   <div key={p.id} className="bg-surface-container-lowest p-6 rounded-[2rem] border border-outline-variant/10 shadow-sm">
                     {editingId === p.id ? (
                       <form onSubmit={handleUpdateSubmit} className="space-y-6">
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-1">
                             <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Name</label>
-                            <input className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} placeholder="Product Name" />
+                            <input name="editForm.name" className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} placeholder="Product Name" />
                           </div>
                           <div className="space-y-1">
                             <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Default Price (฿)</label>
-                            <input className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" type="number" value={editForm.price} onChange={e => setEditForm({...editForm, price: e.target.value})} placeholder="Price" />
+                            <input name="editForm.price" className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" type="number" value={editForm.price} onChange={e => setEditForm({...editForm, price: e.target.value})} placeholder="Price" />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-2 gap-4">
                           <div className="space-y-1">
                             <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Unit</label>
-                            <input className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editForm.unit} onChange={e => setEditForm({...editForm, unit: e.target.value})} placeholder="e.g. kg, box, tray" />
+                            <input name="editForm.unit" className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editForm.unit} onChange={e => setEditForm({...editForm, unit: e.target.value})} placeholder="e.g. kg, box, tray" />
                           </div>
                           <div className="space-y-1">
                             <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Category</label>
-                            <select className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editForm.category} onChange={e => setEditForm({...editForm, category: e.target.value})}>
+                            <select name="editForm.category" className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editForm.category} onChange={e => setEditForm({...editForm, category: e.target.value})}>
                               {categories.map(cat => (
                                 <option key={cat.id}>{cat.name}</option>
                               ))}
@@ -1260,12 +1324,12 @@ export default function OperatorDashboard() {
 
                         <div className="space-y-1">
                           <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Short Description</label>
-                          <textarea className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif min-h-[80px]" value={editForm.description} onChange={e => setEditForm({...editForm, description: e.target.value})} placeholder="Description" />
+                          <textarea name="editForm.description" className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif min-h-[80px]" value={editForm.description} onChange={e => setEditForm({...editForm, description: e.target.value})} placeholder="Description" />
                         </div>
 
                         <div className="space-y-1">
                           <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Long Description</label>
-                          <textarea className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif min-h-[100px]" value={editForm.details} onChange={e => setEditForm({...editForm, details: e.target.value})} placeholder="Text shown after the customer presses Details" />
+                          <textarea name="editForm.details" className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif min-h-[100px]" value={editForm.details} onChange={e => setEditForm({...editForm, details: e.target.value})} placeholder="Text shown after the customer presses Details" />
                         </div>
 
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -1279,8 +1343,8 @@ export default function OperatorDashboard() {
                                 {editForm[group].map(option => (
                                   <div key={option.id} className="space-y-3 rounded-xl bg-surface-container-low p-3">
                                     <div className="grid grid-cols-[minmax(0,1fr)_92px_40px] gap-2">
-                                      <input className="min-w-0 px-3 py-2.5 bg-surface-container-lowest border-none rounded-lg text-sm font-serif" value={option.name} onChange={e => updateEditProductOption(group, option.id, { name: e.target.value })} aria-label={`${title} name for ${option.name}`} />
-                                      <input type="number" min="0" step="1" className="w-full px-3 py-2.5 bg-surface-container-lowest border-none rounded-lg text-sm font-serif" value={option.price} onChange={e => updateEditProductOption(group, option.id, { price: Number(e.target.value) || 0, pricingMode: 'additive' })} aria-label={`Additional price for ${option.name}`} />
+                                      <input name={`edit-${group}-${option.id}-name`} className="min-w-0 px-3 py-2.5 bg-surface-container-lowest border-none rounded-lg text-sm font-serif" value={option.name} onChange={e => updateEditProductOption(group, option.id, { name: e.target.value })} aria-label={`${title} name for ${option.name}`} />
+                                      <input name={`edit-${group}-${option.id}-price`} type="number" min="0" step="1" className="w-full px-3 py-2.5 bg-surface-container-lowest border-none rounded-lg text-sm font-serif" value={option.price} onChange={e => updateEditProductOption(group, option.id, { price: Number(e.target.value) || 0, pricingMode: 'additive' })} aria-label={`Additional price for ${option.name}`} />
                                       <button type="button" onClick={() => removeEditProductOption(group, option.id)} aria-label={`Delete ${option.name} ${singular}`} className="flex items-center justify-center rounded-lg bg-red-100 text-red-700 hover:bg-red-200"><Trash2 size={16} /></button>
                                     </div>
                                     <p className="text-[9px] font-bold text-on-surface-variant">Additional price added to the default price</p>
@@ -1297,8 +1361,8 @@ export default function OperatorDashboard() {
                                   </div>
                                 ))}
                                 <div className="grid grid-cols-[minmax(0,1fr)_92px_42px] gap-2 items-end">
-                                  <input className="min-w-0 px-3 py-2.5 bg-surface-container-low border-none rounded-lg text-sm font-serif" value={draft.name} onChange={e => setEditOptionDrafts(current => ({ ...current, [group]: { ...draft, name: e.target.value } }))} placeholder={`New ${singular}`} />
-                                  <input type="number" min="0" step="1" className="w-full px-3 py-2.5 bg-surface-container-low border-none rounded-lg text-sm font-serif" value={draft.price} onChange={e => setEditOptionDrafts(current => ({ ...current, [group]: { ...draft, price: e.target.value } }))} placeholder="Extra price" />
+                                  <input name={`edit-${group}-draft-name`} className="min-w-0 px-3 py-2.5 bg-surface-container-low border-none rounded-lg text-sm font-serif" value={draft.name} onChange={e => setEditOptionDrafts(current => ({ ...current, [group]: { ...draft, name: e.target.value } }))} placeholder={`New ${singular}`} />
+                                  <input name={`edit-${group}-draft-price`} type="number" min="0" step="1" className="w-full px-3 py-2.5 bg-surface-container-low border-none rounded-lg text-sm font-serif" value={draft.price} onChange={e => setEditOptionDrafts(current => ({ ...current, [group]: { ...draft, price: e.target.value } }))} placeholder="Extra price" />
                                   <button type="button" onClick={() => addEditProductOption(group)} disabled={!draft.name.trim() || draft.price === ''} aria-label={`Add inventory ${singular}`} title={`Add ${singular}`} className="flex h-10 items-center justify-center rounded-lg bg-primary text-on-primary disabled:opacity-40"><PlusCircle size={18} /></button>
                                 </div>
                               </div>
@@ -1308,7 +1372,7 @@ export default function OperatorDashboard() {
 
                         <div className="space-y-1">
                           <label className="text-[10px] font-black uppercase tracking-widest text-outline ml-2">Image URL</label>
-                          <input className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editForm.image} onChange={e => setEditForm({...editForm, image: e.target.value})} placeholder="Image URL" />
+                          <input name="editForm.image" className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editForm.image} onChange={e => setEditForm({...editForm, image: e.target.value})} placeholder="Image URL" />
                         </div>
 
                         <div className="flex gap-4 pt-2">
@@ -1326,7 +1390,7 @@ export default function OperatorDashboard() {
                               {p.availability === 'visible' ? 'Shown' : p.availability === 'out_of_stock' ? 'Out of Stock' : 'Hidden'}
                             </span>
                           </div>
-                          <p className="text-sm text-on-surface-variant italic mb-2">฿{p.price.toLocaleString()} / {p.unit}</p>
+                          <p className="text-sm text-on-surface-variant italic mb-2">{p.category} · ฿{p.price.toLocaleString()} / {p.unit}</p>
                           <p className="text-xs text-on-surface-variant line-clamp-2">{p.description}</p>
                           {(['variations', 'portions'] as ProductOptionGroup[]).map(group => (p[group]?.length || 0) > 0 && (
                             <div key={group} className="mt-3">
@@ -1484,6 +1548,7 @@ export default function OperatorDashboard() {
               <div className="flex flex-col gap-4 border-b border-outline-variant/10 bg-surface-container-low px-6 py-4 sm:flex-row sm:items-center sm:justify-between md:px-8">
                 <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 font-bold text-on-surface">
                   <input
+                    name="selectAllOrders"
                     type="checkbox"
                     checked={orders.length > 0 && selectedOrderIds.length === orders.length}
                     onChange={toggleAllOrders}
@@ -1514,6 +1579,7 @@ export default function OperatorDashboard() {
                     className="bg-surface-container-low p-5 md:p-6 rounded-2xl border border-outline-variant/30 grid grid-cols-[auto_minmax(0,1fr)] sm:grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 hover:bg-surface-container-high transition-colors cursor-pointer"
                   >
                     <input
+                      name="selectedOrders" value={order.id}
                       type="checkbox"
                       checked={selectedOrderIds.includes(order.id)}
                       onClick={event => event.stopPropagation()}
@@ -1627,7 +1693,8 @@ export default function OperatorDashboard() {
                     setNewCategoryName('');
                   }
                 }} className="flex gap-2">
-                  <input 
+                  <input
+                    name="categoryName"
                     className="flex-1 px-6 py-4 bg-surface-container-low border-none rounded-2xl text-lg font-serif" 
                     placeholder="New category name..."
                     value={newCategoryName}
@@ -1689,8 +1756,8 @@ export default function OperatorDashboard() {
                 <form onSubmit={handleImpactSubmit} className="bg-surface-container-lowest p-6 rounded-[2rem] border border-outline-variant/10 shadow-sm space-y-4">
                   <h3 className="font-bold text-lg font-serif">Add Impact Project</h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <input required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={newImpactProject.title} onChange={e => setNewImpactProject({...newImpactProject, title: e.target.value})} placeholder="Project Title" />
-                    <input required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={newImpactProject.amount} onChange={e => setNewImpactProject({...newImpactProject, amount: e.target.value})} placeholder="Amount (e.g. $1.2k)" />
+                    <input name="newImpactProject.title" required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={newImpactProject.title} onChange={e => setNewImpactProject({...newImpactProject, title: e.target.value})} placeholder="Project Title" />
+                    <input name="newImpactProject.amount" required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={newImpactProject.amount} onChange={e => setNewImpactProject({...newImpactProject, amount: e.target.value})} placeholder="Amount (e.g. $1.2k)" />
                   </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-[auto_1fr] md:items-center">
                     <button
@@ -1702,19 +1769,19 @@ export default function OperatorDashboard() {
                       {newImpactProject.status_enabled ? <Eye size={18} /> : <EyeOff size={18} />}
                       Status {newImpactProject.status_enabled ? 'Enabled' : 'Disabled'}
                     </button>
-                    <select disabled={!newImpactProject.status_enabled} className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif disabled:cursor-not-allowed disabled:opacity-45" value={newImpactProject.status} onChange={e => setNewImpactProject({...newImpactProject, status: e.target.value as any})}>
+                    <select name="newImpactProject.status" disabled={!newImpactProject.status_enabled} className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif disabled:cursor-not-allowed disabled:opacity-45" value={newImpactProject.status} onChange={e => setNewImpactProject({...newImpactProject, status: e.target.value as any})}>
                       <option value="Active">Active</option>
                       <option value="Wait">Upcoming</option>
                       <option value="Done">Done</option>
                     </select>
                   </div>
-                  <input required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={newImpactProject.image} onChange={e => setNewImpactProject({...newImpactProject, image: e.target.value})} placeholder="Image URL" />
+                  <input name="newImpactProject.image" required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={newImpactProject.image} onChange={e => setNewImpactProject({...newImpactProject, image: e.target.value})} placeholder="Image URL" />
                   <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant/20 bg-surface-container-high px-4 py-3 text-sm font-bold text-primary hover:bg-surface-container-highest">
                     <ImageIcon size={18} />
                     Upload Photo
-                    <input type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], image => setNewImpactProject({...newImpactProject, image}))} />
+                    <input name="newImpactImage" type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], image => setNewImpactProject({...newImpactProject, image}))} />
                   </label>
-                  <textarea required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif min-h-[140px]" value={newImpactProject.details} onChange={e => setNewImpactProject({...newImpactProject, details: e.target.value})} placeholder="Detailed impact project text" />
+                  <textarea name="newImpactProject.details" required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif min-h-[140px]" value={newImpactProject.details} onChange={e => setNewImpactProject({...newImpactProject, details: e.target.value})} placeholder="Detailed impact project text" />
                   <button type="submit" className="w-full bg-tertiary text-on-tertiary py-3 rounded-xl font-bold shadow-lg hover:scale-[0.98] transition-all">Create Project</button>
                 </form>
 
@@ -1726,8 +1793,8 @@ export default function OperatorDashboard() {
                     {editingImpactId === p.id ? (
                       <form onSubmit={handleUpdateImpactSubmit} className="space-y-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <input required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editImpactForm.title} onChange={e => setEditImpactForm({...editImpactForm, title: e.target.value})} placeholder="Project Title" />
-                          <input required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editImpactForm.amount} onChange={e => setEditImpactForm({...editImpactForm, amount: e.target.value})} placeholder="Amount (e.g. $1.2k)" />
+                          <input name="editImpactForm.title" required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editImpactForm.title} onChange={e => setEditImpactForm({...editImpactForm, title: e.target.value})} placeholder="Project Title" />
+                          <input name="editImpactForm.amount" required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editImpactForm.amount} onChange={e => setEditImpactForm({...editImpactForm, amount: e.target.value})} placeholder="Amount (e.g. $1.2k)" />
                         </div>
                         <div className="grid grid-cols-1 gap-3 md:grid-cols-[auto_1fr] md:items-center">
                           <button
@@ -1739,19 +1806,19 @@ export default function OperatorDashboard() {
                             {editImpactForm.status_enabled ? <Eye size={18} /> : <EyeOff size={18} />}
                             Status {editImpactForm.status_enabled ? 'Enabled' : 'Disabled'}
                           </button>
-                          <select disabled={!editImpactForm.status_enabled} className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif disabled:cursor-not-allowed disabled:opacity-45" value={editImpactForm.status} onChange={e => setEditImpactForm({...editImpactForm, status: e.target.value as any})}>
+                          <select name="editImpactForm.status" disabled={!editImpactForm.status_enabled} className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif disabled:cursor-not-allowed disabled:opacity-45" value={editImpactForm.status} onChange={e => setEditImpactForm({...editImpactForm, status: e.target.value as any})}>
                             <option value="Active">Active</option>
                             <option value="Wait">Upcoming</option>
                             <option value="Done">Done</option>
                           </select>
                         </div>
-                        <input required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editImpactForm.image} onChange={e => setEditImpactForm({...editImpactForm, image: e.target.value})} placeholder="Image URL" />
+                        <input name="editImpactForm.image" required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif" value={editImpactForm.image} onChange={e => setEditImpactForm({...editImpactForm, image: e.target.value})} placeholder="Image URL" />
                         <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant/20 bg-surface-container-high px-4 py-3 text-sm font-bold text-primary hover:bg-surface-container-highest">
                           <ImageIcon size={18} />
                           Upload Photo
-                          <input type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], image => setEditImpactForm({...editImpactForm, image}))} />
+                          <input name="editImpactImage" type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], image => setEditImpactForm({...editImpactForm, image}))} />
                         </label>
-                        <textarea required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif min-h-[140px]" value={editImpactForm.details} onChange={e => setEditImpactForm({...editImpactForm, details: e.target.value})} placeholder="Detailed impact project text" />
+                        <textarea name="editImpactForm.details" required className="w-full px-4 py-3 bg-surface-container-low border-none rounded-xl text-sm font-serif min-h-[140px]" value={editImpactForm.details} onChange={e => setEditImpactForm({...editImpactForm, details: e.target.value})} placeholder="Detailed impact project text" />
                         <div className="flex gap-4 pt-2">
                           <button type="submit" className="flex-1 bg-tertiary text-on-tertiary py-3 rounded-xl font-bold shadow-lg hover:scale-95 transition-all">Save</button>
                           <button type="button" onClick={() => setEditingImpactId(null)} className="flex-1 bg-surface-container-high py-3 rounded-xl font-bold hover:scale-95 transition-all">Cancel</button>
@@ -1808,14 +1875,14 @@ export default function OperatorDashboard() {
                   <form onSubmit={handleDonationSubmit} className="space-y-4 rounded-[2rem] border border-outline-variant/10 bg-surface-container-lowest p-5 md:p-6 shadow-sm">
                     <h3 className="font-serif text-lg font-bold">Add Donation Project</h3>
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                      <input required className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={newDonationProject.title} onChange={e => setNewDonationProject({...newDonationProject, title: e.target.value})} placeholder="Project Title" />
-                      <input required type="date" aria-label="Project date" className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={newDonationProject.date} onChange={e => setNewDonationProject({...newDonationProject, date: e.target.value})} />
+                      <input name="newDonationProject.title" required className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={newDonationProject.title} onChange={e => setNewDonationProject({...newDonationProject, title: e.target.value})} placeholder="Project Title" />
+                      <input name="newDonationProject.date" required type="date" aria-label="Project date" className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={newDonationProject.date} onChange={e => setNewDonationProject({...newDonationProject, date: e.target.value})} />
                     </div>
-                    <input required className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={newDonationProject.image} onChange={e => setNewDonationProject({...newDonationProject, image: e.target.value})} placeholder="Image URL" />
+                    <input name="newDonationProject.image" required className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={newDonationProject.image} onChange={e => setNewDonationProject({...newDonationProject, image: e.target.value})} placeholder="Image URL" />
                     <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant/20 bg-surface-container-high px-4 py-3 text-sm font-bold text-primary hover:bg-surface-container-highest">
                       <ImageIcon size={18} />
                       Upload Photo
-                      <input type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], image => setNewDonationProject({...newDonationProject, image}))} />
+                      <input name="newDonationImage" type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], image => setNewDonationProject({...newDonationProject, image}))} />
                     </label>
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-[auto_1fr] md:items-center">
                       <button
@@ -1827,9 +1894,9 @@ export default function OperatorDashboard() {
                         {newDonationProject.amount_enabled ? <Eye size={18} /> : <EyeOff size={18} />}
                         Amount {newDonationProject.amount_enabled ? 'Enabled' : 'Disabled'}
                       </button>
-                      <input disabled={!newDonationProject.amount_enabled} className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif disabled:cursor-not-allowed disabled:opacity-45" value={newDonationProject.amount} onChange={e => setNewDonationProject({...newDonationProject, amount: e.target.value})} placeholder="Amount (optional)" />
+                      <input name="newDonationProject.amount" disabled={!newDonationProject.amount_enabled} className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif disabled:cursor-not-allowed disabled:opacity-45" value={newDonationProject.amount} onChange={e => setNewDonationProject({...newDonationProject, amount: e.target.value})} placeholder="Amount (optional)" />
                     </div>
-                    <textarea required className="min-h-[150px] w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={newDonationProject.description} onChange={e => setNewDonationProject({...newDonationProject, description: e.target.value})} placeholder="Donation project description" />
+                    <textarea name="newDonationProject.description" required className="min-h-[150px] w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={newDonationProject.description} onChange={e => setNewDonationProject({...newDonationProject, description: e.target.value})} placeholder="Donation project description" />
                     <button type="submit" className="w-full rounded-xl bg-primary py-3 font-bold text-on-primary shadow-lg transition-all hover:scale-[0.98]">Create Donation Project</button>
                   </form>
 
@@ -1846,14 +1913,14 @@ export default function OperatorDashboard() {
                       {editingDonationId === project.id ? (
                         <form onSubmit={handleUpdateDonationSubmit} className="space-y-4">
                           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            <input required className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={editDonationForm.title} onChange={e => setEditDonationForm({...editDonationForm, title: e.target.value})} placeholder="Project Title" />
-                            <input required type="date" aria-label="Project date" className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={editDonationForm.date} onChange={e => setEditDonationForm({...editDonationForm, date: e.target.value})} />
+                            <input name="editDonationForm.title" required className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={editDonationForm.title} onChange={e => setEditDonationForm({...editDonationForm, title: e.target.value})} placeholder="Project Title" />
+                            <input name="editDonationForm.date" required type="date" aria-label="Project date" className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={editDonationForm.date} onChange={e => setEditDonationForm({...editDonationForm, date: e.target.value})} />
                           </div>
-                          <input required className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={editDonationForm.image} onChange={e => setEditDonationForm({...editDonationForm, image: e.target.value})} placeholder="Image URL" />
+                          <input name="editDonationForm.image" required className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={editDonationForm.image} onChange={e => setEditDonationForm({...editDonationForm, image: e.target.value})} placeholder="Image URL" />
                           <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-outline-variant/20 bg-surface-container-high px-4 py-3 text-sm font-bold text-primary hover:bg-surface-container-highest">
                             <ImageIcon size={18} />
                             Upload Photo
-                            <input type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], image => setEditDonationForm({...editDonationForm, image}))} />
+                            <input name="editDonationImage" type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], image => setEditDonationForm({...editDonationForm, image}))} />
                           </label>
                           <div className="grid grid-cols-1 gap-3 md:grid-cols-[auto_1fr] md:items-center">
                             <button
@@ -1865,9 +1932,9 @@ export default function OperatorDashboard() {
                               {editDonationForm.amount_enabled ? <Eye size={18} /> : <EyeOff size={18} />}
                               Amount {editDonationForm.amount_enabled ? 'Enabled' : 'Disabled'}
                             </button>
-                            <input disabled={!editDonationForm.amount_enabled} className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif disabled:cursor-not-allowed disabled:opacity-45" value={editDonationForm.amount} onChange={e => setEditDonationForm({...editDonationForm, amount: e.target.value})} placeholder="Amount (optional)" />
+                            <input name="editDonationForm.amount" disabled={!editDonationForm.amount_enabled} className="w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif disabled:cursor-not-allowed disabled:opacity-45" value={editDonationForm.amount} onChange={e => setEditDonationForm({...editDonationForm, amount: e.target.value})} placeholder="Amount (optional)" />
                           </div>
-                          <textarea required className="min-h-[150px] w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={editDonationForm.description} onChange={e => setEditDonationForm({...editDonationForm, description: e.target.value})} placeholder="Donation project description" />
+                          <textarea name="editDonationForm.description" required className="min-h-[150px] w-full rounded-xl border-none bg-surface-container-low px-4 py-3 text-sm font-serif" value={editDonationForm.description} onChange={e => setEditDonationForm({...editDonationForm, description: e.target.value})} placeholder="Donation project description" />
                           <div className="flex gap-3 pt-2">
                             <button type="submit" className="flex-1 rounded-xl bg-primary py-3 font-bold text-on-primary shadow-lg transition-all hover:scale-95">Save</button>
                             <button type="button" onClick={() => setEditingDonationId(null)} className="flex-1 rounded-xl bg-surface-container-high py-3 font-bold transition-all hover:scale-95">Cancel</button>
@@ -1942,11 +2009,11 @@ export default function OperatorDashboard() {
                 <form onSubmit={handlePaymentSubmit} className="space-y-6">
                   <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">QR Code Image URL</label>
-                    <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={paymentForm.qr_image} onChange={e => setPaymentForm({...paymentForm, qr_image: e.target.value})} placeholder="https://..." />
+                    <input name="paymentForm.qr_image" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={paymentForm.qr_image} onChange={e => setPaymentForm({...paymentForm, qr_image: e.target.value})} placeholder="https://..." />
                   </div>
                   <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Bank Details & Instructions</label>
-                    <textarea required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[120px]" value={paymentForm.bank_info} onChange={e => setPaymentForm({...paymentForm, bank_info: e.target.value})} placeholder="Bank Name, Account #..." />
+                    <textarea name="paymentForm.bank_info" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[120px]" value={paymentForm.bank_info} onChange={e => setPaymentForm({...paymentForm, bank_info: e.target.value})} placeholder="Bank Name, Account #..." />
                   </div>
                   
                   {/* Preview */}
@@ -2016,6 +2083,7 @@ export default function OperatorDashboard() {
                           <div key={index} className="rounded-2xl border border-outline-variant/20 bg-surface-container-low p-3 space-y-3">
                             <div className="flex items-center gap-2">
                               <input
+                                name={`heroImage-${index}`}
                                 required={index === 0}
                                 className="min-w-0 flex-1 px-4 py-3 bg-surface-container-lowest border-none rounded-xl text-sm font-serif"
                                 value={image}
@@ -2034,7 +2102,7 @@ export default function OperatorDashboard() {
                             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-surface-container-high px-4 py-3 text-sm font-bold text-primary hover:bg-surface-container-highest">
                               <ImageIcon size={18} />
                               Upload Photo {index + 1}
-                              <input type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], value => updateMarketHeroImage(index, value))} />
+                              <input name={`heroUpload-${index}`} type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], value => updateMarketHeroImage(index, value))} />
                             </label>
                             {image && <img src={image} alt={`Carousel preview ${index + 1}`} className="h-28 w-full rounded-xl object-cover bg-surface-container-high" />}
                           </div>
@@ -2048,6 +2116,7 @@ export default function OperatorDashboard() {
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Seconds Between Photos</label>
                       <input
+                        name="marketPageForm.hero_interval_seconds"
                         type="number"
                         min="2"
                         max="60"
@@ -2065,23 +2134,23 @@ export default function OperatorDashboard() {
                   <form onSubmit={handleImpactPageSubmit} className="space-y-6">
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Page Title</label>
-                      <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={impactPageForm.hero_title} onChange={e => setImpactPageForm({...impactPageForm, hero_title: e.target.value})} placeholder="Placeholder" />
+                      <input name="impactPageForm.hero_title" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={impactPageForm.hero_title} onChange={e => setImpactPageForm({...impactPageForm, hero_title: e.target.value})} placeholder="Placeholder" />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Page Subheading</label>
-                      <textarea required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[100px]" value={impactPageForm.hero_description} onChange={e => setImpactPageForm({...impactPageForm, hero_description: e.target.value})} placeholder="Placeholder" />
+                      <textarea name="impactPageForm.hero_description" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[100px]" value={impactPageForm.hero_description} onChange={e => setImpactPageForm({...impactPageForm, hero_description: e.target.value})} placeholder="Placeholder" />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Wide Image Heading</label>
-                      <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={impactPageForm.showcase_title} onChange={e => setImpactPageForm({...impactPageForm, showcase_title: e.target.value})} placeholder="Placeholder" />
+                      <input name="impactPageForm.showcase_title" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={impactPageForm.showcase_title} onChange={e => setImpactPageForm({...impactPageForm, showcase_title: e.target.value})} placeholder="Placeholder" />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Wide Image</label>
-                      <input className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={impactPageForm.showcase_image} onChange={e => setImpactPageForm({...impactPageForm, showcase_image: e.target.value})} placeholder="Image URL" />
+                      <input name="impactPageForm.showcase_image" className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={impactPageForm.showcase_image} onChange={e => setImpactPageForm({...impactPageForm, showcase_image: e.target.value})} placeholder="Image URL" />
                       <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-outline-variant/20 bg-surface-container-high px-4 py-3 text-sm font-bold text-primary hover:bg-surface-container-highest">
                         <ImageIcon size={18} />
                         Upload Wide Image
-                        <input type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], showcase_image => setImpactPageForm({...impactPageForm, showcase_image}))} />
+                        <input name="showcaseImage" type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], showcase_image => setImpactPageForm({...impactPageForm, showcase_image}))} />
                       </label>
                     </div>
                     {impactPageForm.showcase_image && (
@@ -2096,33 +2165,33 @@ export default function OperatorDashboard() {
                   <form onSubmit={handleDonationPageSubmit} className="space-y-6">
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Page Title</label>
-                      <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.title} onChange={e => setDonationPageForm({...donationPageForm, title: e.target.value})} placeholder="Placeholder" />
+                      <input name="donationPageForm.title" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.title} onChange={e => setDonationPageForm({...donationPageForm, title: e.target.value})} placeholder="Placeholder" />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Page Subheading</label>
-                      <textarea required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[90px]" value={donationPageForm.subtitle} onChange={e => setDonationPageForm({...donationPageForm, subtitle: e.target.value})} placeholder="Placeholder" />
+                      <textarea name="donationPageForm.subtitle" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[90px]" value={donationPageForm.subtitle} onChange={e => setDonationPageForm({...donationPageForm, subtitle: e.target.value})} placeholder="Placeholder" />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Bottom Subtitle</label>
-                      <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.bottom_title} onChange={e => setDonationPageForm({...donationPageForm, bottom_title: e.target.value})} placeholder="Placeholder" />
+                      <input name="donationPageForm.bottom_title" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.bottom_title} onChange={e => setDonationPageForm({...donationPageForm, bottom_title: e.target.value})} placeholder="Placeholder" />
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Tzu Chi Link Text</label>
-                        <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.tzuchi_link_text} onChange={e => setDonationPageForm({...donationPageForm, tzuchi_link_text: e.target.value})} placeholder="Placeholder" />
+                        <input name="donationPageForm.tzuchi_link_text" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.tzuchi_link_text} onChange={e => setDonationPageForm({...donationPageForm, tzuchi_link_text: e.target.value})} placeholder="Placeholder" />
                       </div>
                       <div className="space-y-2">
                         <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Tzu Chi URL</label>
-                        <input required type="url" className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.tzuchi_link_url} onChange={e => setDonationPageForm({...donationPageForm, tzuchi_link_url: e.target.value})} placeholder="https://..." />
+                        <input name="donationPageForm.tzuchi_link_url" required type="url" className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.tzuchi_link_url} onChange={e => setDonationPageForm({...donationPageForm, tzuchi_link_url: e.target.value})} placeholder="https://..." />
                       </div>
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Direct Donation QR Image</label>
-                      <input className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.qr_image} onChange={e => setDonationPageForm({...donationPageForm, qr_image: e.target.value})} placeholder="Image URL" />
+                      <input name="donationPageForm.qr_image" className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.qr_image} onChange={e => setDonationPageForm({...donationPageForm, qr_image: e.target.value})} placeholder="Image URL" />
                       <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-outline-variant/20 bg-surface-container-high px-4 py-3 text-sm font-bold text-primary hover:bg-surface-container-highest">
                         <ImageIcon size={18} />
                         Upload QR Image
-                        <input type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], qr_image => setDonationPageForm({...donationPageForm, qr_image}))} />
+                        <input name="donationQrImage" type="file" accept="image/*" className="sr-only" onChange={e => loadImageFile(e.target.files?.[0], qr_image => setDonationPageForm({...donationPageForm, qr_image}))} />
                       </label>
                     </div>
                     {donationPageForm.qr_image && (
@@ -2130,7 +2199,7 @@ export default function OperatorDashboard() {
                     )}
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">QR Caption</label>
-                      <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.qr_caption} onChange={e => setDonationPageForm({...donationPageForm, qr_caption: e.target.value})} placeholder="Placeholder" />
+                      <input name="donationPageForm.qr_caption" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={donationPageForm.qr_caption} onChange={e => setDonationPageForm({...donationPageForm, qr_caption: e.target.value})} placeholder="Placeholder" />
                     </div>
                     <button type="submit" className="w-full bg-primary text-on-primary py-4 rounded-2xl font-bold shadow-lg hover:scale-[0.98] transition-all text-lg">Save Donation Page</button>
                   </form>
@@ -2140,24 +2209,24 @@ export default function OperatorDashboard() {
                   <form onSubmit={handleFooterPageSubmit} className="space-y-6">
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Our Mission Text</label>
-                      <textarea required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[110px]" value={footerPageForm.mission_text} onChange={e => setFooterPageForm({...footerPageForm, mission_text: e.target.value})} placeholder="Our mission content will be added here." />
+                      <textarea name="footerPageForm.mission_text" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[110px]" value={footerPageForm.mission_text} onChange={e => setFooterPageForm({...footerPageForm, mission_text: e.target.value})} placeholder="Our mission content will be added here." />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Privacy Text</label>
-                      <textarea required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[110px]" value={footerPageForm.privacy_text} onChange={e => setFooterPageForm({...footerPageForm, privacy_text: e.target.value})} placeholder="Our privacy policy will be added here." />
+                      <textarea name="footerPageForm.privacy_text" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[110px]" value={footerPageForm.privacy_text} onChange={e => setFooterPageForm({...footerPageForm, privacy_text: e.target.value})} placeholder="Our privacy policy will be added here." />
                     </div>
                     <div className="space-y-2">
                       <label className="text-[10px] font-black uppercase tracking-[0.2em] text-outline ml-2">Terms Text</label>
-                      <textarea required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[110px]" value={footerPageForm.terms_text} onChange={e => setFooterPageForm({...footerPageForm, terms_text: e.target.value})} placeholder="Our terms and conditions will be added here." />
+                      <textarea name="footerPageForm.terms_text" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif min-h-[110px]" value={footerPageForm.terms_text} onChange={e => setFooterPageForm({...footerPageForm, terms_text: e.target.value})} placeholder="Our terms and conditions will be added here." />
                     </div>
 
                     <div className="border-t border-outline-variant/15 pt-6">
                       <h3 className="mb-4 font-serif text-lg font-bold">Contact Us</h3>
                       <div className="grid gap-4 md:grid-cols-2">
-                        <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={footerPageForm.instagram} onChange={e => setFooterPageForm({...footerPageForm, instagram: e.target.value})} placeholder="Instagram" aria-label="Instagram contact" />
-                        <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={footerPageForm.email} onChange={e => setFooterPageForm({...footerPageForm, email: e.target.value})} placeholder="Email" aria-label="Email contact" />
-                        <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={footerPageForm.line} onChange={e => setFooterPageForm({...footerPageForm, line: e.target.value})} placeholder="LINE" aria-label="LINE contact" />
-                        <input required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={footerPageForm.facebook} onChange={e => setFooterPageForm({...footerPageForm, facebook: e.target.value})} placeholder="Facebook" aria-label="Facebook contact" />
+                        <input name="footerPageForm.instagram" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={footerPageForm.instagram} onChange={e => setFooterPageForm({...footerPageForm, instagram: e.target.value})} placeholder="Instagram" aria-label="Instagram contact" />
+                        <input name="footerPageForm.email" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={footerPageForm.email} onChange={e => setFooterPageForm({...footerPageForm, email: e.target.value})} placeholder="Email" aria-label="Email contact" />
+                        <input name="footerPageForm.line" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={footerPageForm.line} onChange={e => setFooterPageForm({...footerPageForm, line: e.target.value})} placeholder="LINE" aria-label="LINE contact" />
+                        <input name="footerPageForm.facebook" required className="w-full px-4 py-4 bg-surface-container-low border-none rounded-2xl text-sm font-serif" value={footerPageForm.facebook} onChange={e => setFooterPageForm({...footerPageForm, facebook: e.target.value})} placeholder="Facebook" aria-label="Facebook contact" />
                       </div>
                     </div>
 

@@ -105,7 +105,8 @@ export default function AccountPage() {
                          exit={{ opacity: 0 }}
                          className="mb-1 md:mb-3"
                        >
-                         <input 
+                         <input
+                           name="name" aria-label="Full name" autoComplete="name"
                            type="text" 
                            value={editForm.name}
                            onChange={e => setEditForm({...editForm, name: e.target.value})}
@@ -198,10 +199,11 @@ export default function AccountPage() {
                 </div>
                 
                 <div className="space-y-0.5 md:space-y-2">
-                  <label className="text-[8px] md:text-[10px] font-black uppercase tracking-widest text-outline opacity-70">Phone Number</label>
+                  <label htmlFor="account-phone" className="text-[8px] md:text-[10px] font-black uppercase tracking-widest text-outline opacity-70">Phone Number</label>
                   {isEditing ? (
                     <div className="flex gap-2 md:gap-3">
                       <input
+                        name="countryCode" autoComplete="tel-country-code"
                         type="tel"
                         inputMode="numeric"
                         value={editForm.countryCode}
@@ -214,6 +216,7 @@ export default function AccountPage() {
                         aria-label="Country code"
                       />
                       <input
+                        id="account-phone" name="phone" autoComplete="tel-national"
                         type="tel"
                         value={editForm.phoneNumber}
                         onChange={e => setEditForm({...editForm, phoneNumber: e.target.value})}
@@ -230,9 +233,10 @@ export default function AccountPage() {
                 </div>
 
                 <div className="space-y-0.5 md:space-y-2">
-                  <label className="text-[8px] md:text-[10px] font-black uppercase tracking-widest text-outline opacity-70">Address</label>
+                  <label htmlFor="account-address" className="text-[8px] md:text-[10px] font-black uppercase tracking-widest text-outline opacity-70">Address</label>
                   {isEditing ? (
-                    <textarea 
+                    <textarea
+                      id="account-address" name="address"
                        value={editForm.address}
                        onChange={e => setEditForm({...editForm, address: e.target.value})}
                        className="text-on-surface bg-surface-container-low font-semibold text-sm md:text-lg font-serif border-2 border-transparent focus:border-primary focus:outline-none w-full rounded-lg px-3 py-3 md:py-4 min-h-28 md:min-h-32 resize-y"

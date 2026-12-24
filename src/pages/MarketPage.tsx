@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCart } from '../lib/CartContext';
 import { useAuth } from '../lib/AuthContext';
 import { useData, type Product } from '../lib/DataContext';
+import { matchesProductTitle } from '../lib/productSearch';
 import { DELIVERY_PLUS_TIERS, STANDARD_DELIVERY_TIERS, formatDeliveryFee, isDeliveryPlusProduct } from '../lib/deliveryPlus';
 
 const fallbackHeroImage = 'https://images.unsplash.com/photo-1610348725531-843dff563e2c?auto=format&fit=crop&q=80&w=2000';
@@ -81,10 +82,7 @@ export default function MarketPage() {
   };
 
   const filteredProducts = products.filter(product => {
-    const normalizedQuery = searchQuery.toLowerCase();
-    const matchesSearch = product.name.toLowerCase().includes(normalizedQuery)
-      || product.description.toLowerCase().includes(normalizedQuery)
-      || (product.details || '').toLowerCase().includes(normalizedQuery);
+    const matchesSearch = matchesProductTitle(product.name, searchQuery);
     const matchesCategory = selectedCategories.length === 0 || selectedCategories.includes(product.category);
     return product.availability !== 'hidden' && matchesSearch && matchesCategory;
   });
@@ -200,9 +198,10 @@ export default function MarketPage() {
           <div className="relative w-full md:w-96">
             <Search className="absolute left-3 md:left-4 top-1/2 -translate-y-1/2 text-on-surface-variant w-3.5 h-3.5 md:w-5 md:h-5" />
             <input
+              id="market-search" name="productSearch" aria-label="Search products by title"
               className="w-full pl-8 md:pl-12 pr-10 py-2 md:py-4 rounded-lg md:rounded-2xl bg-surface-container-low border-none focus:ring-1 md:ring-2 focus:ring-primary transition-all text-[10px] md:text-base placeholder:text-on-surface-variant/50"
-              placeholder="Search harvest..."
-              type="text"
+              placeholder="Search products by title"
+              type="search"
               value={searchQuery}
               onChange={event => setSearchQuery(event.target.value)}
             />
@@ -228,6 +227,7 @@ export default function MarketPage() {
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-1 md:gap-2" role="group" aria-label="Choose one or more categories">
               <label className={`flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors md:px-3 md:py-2.5 md:text-sm ${selectedCategories.length === 0 ? 'bg-primary/10 text-primary' : 'text-on-surface hover:bg-surface-container-high'}`}>
                 <input
+                  name="allCategories"
                   type="checkbox"
                   checked={selectedCategories.length === 0}
                   onChange={() => setSelectedCategories([])}
@@ -238,6 +238,7 @@ export default function MarketPage() {
               {categories.map(category => (
                 <label key={category} className={`flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors md:px-3 md:py-2.5 md:text-sm ${selectedCategories.includes(category) ? 'bg-primary/10 text-primary' : 'text-on-surface hover:bg-surface-container-high'}`}>
                   <input
+                    name="category" value={category}
                     type="checkbox"
                     checked={selectedCategories.includes(category)}
                     onChange={() => toggleCategory(category)}
